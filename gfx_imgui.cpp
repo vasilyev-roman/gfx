@@ -171,15 +171,14 @@ public:
             IM_ASSERT(tex->TexID == ImTextureID_Invalid && tex->BackendUserData == nullptr);
             IM_ASSERT(tex->Format == ImTextureFormat_RGBA32);
             GfxTexture *texture = new GfxTexture();
-            *texture = gfxCreateTexture2D(gfx_, (uint32_t)tex->Width, (uint32_t)tex->Height, DXGI_FORMAT_R8G8B8A8_UNORM);
+            *texture = gfxCreateTexture2D(gfx_, (uint32_t)tex->Width, (uint32_t)tex->Height, DXGI_FORMAT_R8G8B8A8_UNORM, 1, nullptr, D3D12_RESOURCE_FLAG_NONE, "gfx_ImGuiTexture");
             if(!*texture)
             {
                 delete texture;
                 return;
             }
-            texture->setName("gfx_ImGuiTexture");
             uint64_t const size = (uint64_t)tex->GetPitch() * (uint64_t)tex->Height;
-            GfxBuffer upload_buffer = gfxCreateBuffer(gfx_, size, tex->GetPixels(), kGfxCpuAccess_Write);
+            GfxBuffer upload_buffer = gfxCreateBuffer(gfx_, size, tex->GetPixels(), kGfxCpuAccess_Write, "ImGuiUploadBuffer");
             gfxCommandCopyBufferToTexture(gfx_, *texture, upload_buffer);
             gfxDestroyBuffer(gfx_, upload_buffer);
             tex->SetTexID((ImTextureID)(intptr_t)texture);
@@ -192,7 +191,7 @@ public:
             GfxTexture *texture = (GfxTexture *)tex->BackendUserData;
             IM_ASSERT(texture != nullptr);
             uint64_t const size = (uint64_t)tex->GetPitch() * (uint64_t)tex->Height;
-            GfxBuffer upload_buffer = gfxCreateBuffer(gfx_, size, tex->GetPixels(), kGfxCpuAccess_Write);
+            GfxBuffer upload_buffer = gfxCreateBuffer(gfx_, size, tex->GetPixels(), kGfxCpuAccess_Write, "ImGuiUploadBuffer");
             gfxCommandCopyBufferToTexture(gfx_, *texture, upload_buffer);
             gfxDestroyBuffer(gfx_, upload_buffer);
             tex->SetStatus(ImTextureStatus_OK);
@@ -389,12 +388,11 @@ public:
             if(index_buffer_size > index_buffer.getSize())
             {
                 gfxDestroyBuffer(gfx_, index_buffer);   // release previous index memory
-                index_buffer = gfxCreateBuffer(gfx_, GFX_ALIGN(index_buffer_size + ((index_buffer_size + 2) >> 1), 65536), nullptr, kGfxCpuAccess_Write);
+                GFX_SNPRINTF(buffer, sizeof(buffer), "gfx_ImGuiIndexBuffer%u", buffer_index);
+                index_buffer = gfxCreateBuffer(gfx_, GFX_ALIGN(index_buffer_size + ((index_buffer_size + 2) >> 1), 65536), nullptr, kGfxCpuAccess_Write, buffer);
                 if(!index_buffer)
                     return GFX_SET_ERROR(kGfxResult_OutOfMemory, "Unable to allocate buffer of %d indices to draw ImGui", draw_data->TotalIdxCount);
-                GFX_SNPRINTF(buffer, sizeof(buffer), "gfx_ImGuiIndexBuffer%u", buffer_index);
                 index_buffer.setStride((uint32_t)sizeof(ImDrawIdx));
-                index_buffer.setName(buffer);
             }
             ImDrawIdx *draw_idx = (ImDrawIdx *)gfxBufferGetData(gfx_, index_buffer);
 
@@ -403,12 +401,11 @@ public:
             if(vertex_buffer_size > vertex_buffer.getSize())
             {
                 gfxDestroyBuffer(gfx_, vertex_buffer);  // release previous vertex memory
-                vertex_buffer = gfxCreateBuffer(gfx_, GFX_ALIGN(vertex_buffer_size + ((vertex_buffer_size + 2) >> 1), 65536), nullptr, kGfxCpuAccess_Write);
+                GFX_SNPRINTF(buffer, sizeof(buffer), "gfx_ImGuiVertexBuffer%u", buffer_index);
+                vertex_buffer = gfxCreateBuffer(gfx_, GFX_ALIGN(vertex_buffer_size + ((vertex_buffer_size + 2) >> 1), 65536), nullptr, kGfxCpuAccess_Write, buffer);
                 if(!vertex_buffer)
                     return GFX_SET_ERROR(kGfxResult_OutOfMemory, "Unable to allocate buffer of %d vertices to draw ImGui", draw_data->TotalVtxCount);
-                GFX_SNPRINTF(buffer, sizeof(buffer), "gfx_ImGuiVertexBuffer%u", buffer_index);
                 vertex_buffer.setStride((uint32_t)sizeof(ImDrawVert));
-                vertex_buffer.setName(buffer);
             }
             ImDrawVert *draw_vtx = (ImDrawVert *)gfxBufferGetData(gfx_, vertex_buffer);
 
